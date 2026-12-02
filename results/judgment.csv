@@ -1,0 +1,7 @@
+﻿pattern,boundary,below_size,below_median_ns,below_range_ns,above_size,above_median_ns,above_range_ns,ratio,ranges_overlap,clear_increase,hypothesis_predicts,supported
+random,L1 (48KB),22.6KB,2.494,2.223~2.631,90.5KB,2.518,2.318~2.704,1.009,True,False,True,False
+random,L2 (512KB),256.0KB,2.653,2.402~2.834,1.0MB,3.301,3.089~6.226,1.244,False,True,True,True
+random,L3 (16MB),8.0MB,3.834,3.556~4.298,32.0MB,8.006,7.804~8.231,2.088,False,True,True,True
+sequential,L1 (48KB),22.6KB,2.536,2.255~4.183,90.5KB,2.5,2.207~3.050,0.986,True,False,False,True
+sequential,L2 (512KB),256.0KB,2.479,2.185~3.057,1.0MB,2.481,2.212~2.567,1.001,True,False,False,True
+sequential,L3 (16MB),8.0MB,2.751,2.506~5.836,32.0MB,2.701,2.490~5.718,0.982,True,False,False,True

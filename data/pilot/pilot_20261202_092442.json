@@ -1,0 +1,30 @@
+{
+  "mode": "pilot",
+  "start": "2026-12-02T09:24:42",
+  "python": "3.14.10 (tags/v3.14.10:b703b2c, Oct 25 2026, 17:36:52) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.5.4",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
+  "seed": 2026,
+  "n_access": 4000000,
+  "size_indices": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32
+  ],
+  "reps": 2,
+  "patterns": [
+    "random",
+    "sequential"
+  ],
+  "pinned_cpu": 2,
+  "expected_rows": 36,
+  "end": "2026-12-02T09:24:44",
+  "rows_written": 36
+}

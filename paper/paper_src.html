@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>메모리 반도체 계층(SRAM/DRAM)이 실제 칩의 읽기 지연에 드러나는 양상</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font-family: "Malgun Gothic", sans-serif; font-size: 10.5pt; line-height: 1.65; color: #111; max-width: 170mm; margin: 0 auto; background: #fff; }
+  h1 { font-size: 18pt; line-height: 1.4; margin: 0 0 8mm; }
+  h2 { font-size: 13pt; margin: 9mm 0 3mm; border-bottom: 1px solid #999; padding-bottom: 1mm; }
+  h3 { font-size: 11pt; margin: 6mm 0 2mm; }
+  p { margin: 0 0 3mm; text-align: justify; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9pt; }
+  th, td { border: 1px solid #888; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f0f0f0; }
+  td.num, th.num { text-align: right; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+  .cover .meta { font-size: 12pt; line-height: 2; margin-top: 10mm; }
+  .abstract { border: 1px solid #888; padding: 4mm 5mm; margin-bottom: 4mm; }
+  .caption { font-size: 9pt; color: #333; margin: 1mm 0 5mm; }
+  figure { margin: 3mm 0; }
+  figure svg { width: 100%; height: auto; }
+  .refs p { padding-left: 8mm; text-indent: -8mm; font-size: 9.5pt; }
+  code, pre { font-family: Consolas, monospace; font-size: 9pt; }
+  pre { background: #f5f5f5; border: 1px solid #ddd; padding: 2mm 3mm; white-space: pre-wrap; }
+  .page-break { page-break-before: always; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>메모리 반도체 계층(SRAM/DRAM)이 실제 칩의 읽기 지연에 드러나는 양상: 데이터 크기와 접근 패턴에 따른 측정 연구</h1>
+  <div class="meta">
+    작성자: {{AUTHOR}}<br>
+    작성일: 2026년 12월 2일<br>
+    과제: AI 협업 연구 논문 작성과 가설 검증 (과제 10)
+  </div>
+</section>
+
+<h2>초록</h2>
+<div class="abstract">
+<p>이 연구는 CPU 칩 안의 SRAM 캐시와 칩 밖의 DRAM으로 이루어진 메모리 계층이 실제 칩의 읽기 지연에 어떻게 드러나는지 확인하는 것을 목적으로 한다. Intel Core i7-11700 PC 한 대에서 Python(numpy)으로 데이터 크기(4KB~256MB, 33단계)와 접근 패턴(무작위/순차)을 바꿔 가며 원소당 읽기 시간을 조건마다 10회, 총 660회 측정하였다. 측정 전에 정한 기준(캐시 경계 앞뒤 중앙값 비율 1.2 이상, 10회 측정 범위 비중첩)으로 판정한 결과, 무작위 접근에서 L2(512KB) 경계는 1.24배, L3(16MB) 경계는 2.09배 증가하였다. 순차 접근에서는 세 경계 모두 증가가 없었다(0.98~1.00배). 그러나 L1(48KB) 경계에서는 무작위 접근에서도 증가가 나타나지 않아(1.01배), 가설은 부분적으로 지지되었다. L1 경계의 불일치는 측정 방법에 포함된 원소당 약 2.5ns의 고정 비용이 작은 지연 차이를 가렸기 때문으로 해석하였다.</p>
+</div>
+
+<h2>1. 서론</h2>
+
+<h3>1.1 연구 배경</h3>
+<p>컴퓨터의 메모리는 하나의 소자로 만들지 않고 속도와 용량이 다른 여러 반도체 메모리를 층층이 쌓아 구성한다. CPU 칩 안의 캐시(L1·L2·L3)는 SRAM으로, 칩 밖의 메인 메모리는 DRAM으로 만든다 [3][4]. SRAM은 1비트를 저장하는 데 트랜지스터 6개(6T)를 써서 빠르지만 셀 면적이 커서 용량을 크게 만들기 어렵다. DRAM은 트랜지스터 1개와 커패시터 1개(1T1C)로 1비트를 저장해 집적도가 높지만 상대적으로 느리다 [3][4].</p>
+<p>프로세서의 속도가 DRAM의 속도보다 훨씬 빠르게 발전하면서, 메모리 접근 시간이 전체 성능을 제한하는 "메모리 벽(memory wall)" 문제가 제기되었다 [8]. 반도체 산업은 이 차이를 줄이기 위해 DRAM을 수직으로 쌓아 대역폭을 높인 HBM [5], SRAM 캐시 칩을 프로세서 위에 쌓아 L3 용량을 늘린 3D 적층 캐시 [9] 같은 기술을 개발해 왔다.</p>
+
+<h3>1.2 선행 연구</h3>
+<p>작업 데이터의 크기를 바꿔 가며 메모리 접근 시간을 측정하면 캐시의 크기와 캐시를 벗어났을 때의 손실을 실험으로 알아낼 수 있다는 점은 오래전부터 알려져 있다 [6][7]. Drepper [2]는 데이터 크기가 캐시 용량을 넘을 때마다 접근 시간이 계단처럼 늘어나고, 순차 접근은 하드웨어 프리페처(다음에 읽을 데이터를 미리 가져오는 장치) 덕분에 그 증가가 작다는 것을 실측 그래프로 제시하였다. 하드웨어 프리페처가 규칙적인 접근의 지연을 줄인다는 점은 Chen과 Baer [1]가 평가하였다.</p>
+
+<h3>1.3 선행 연구에서 확인된 사실과 이번 연구의 주장</h3>
+<table>
+  <tr><th style="width:50%">선행 연구에서 이미 확인된 사실</th><th>이번 연구가 확인하려는 것</th></tr>
+  <tr>
+    <td>캐시는 SRAM, 메인 메모리는 DRAM이며 속도·용량이 반대 관계다 [3][4]. 데이터 크기를 바꿔 측정하면 캐시 경계가 드러난다 [6][7]. 순차 접근은 프리페치로 그 증가가 작다 [1][2].</td>
+    <td>이 현상이 <b>특정 칩(i7-11700)과 고수준 언어(Python/numpy) 측정 환경</b>에서도 측정 전에 정한 기준으로 확인되는가. 세 경계(L1·L2·L3) 중 어디에서 확인되고 어디에서 확인되지 않는가.</td>
+  </tr>
+</table>
+<p>즉 이 연구는 새로운 이론을 제시하지 않으며, 알려진 현상이 특정 환경에서 얼마나 재현되는지 확인하는 재현·검증 연구다.</p>
+
+<h3>1.4 연구 문제와 가설</h3>
+<p><b>연구 문제:</b> 메모리 반도체(SRAM/DRAM)의 계층 구조가 실제 칩의 읽기 지연에 얼마나 드러나며, 읽는 순서(접근 패턴)에 따라 그 차이가 어떻게 달라지는가?</p>
+<p><b>가설:</b> 이 PC(i7-11700)에서 데이터를 무작위 순서로 읽으면, 데이터 크기가 SRAM 캐시 용량(L1 48KB·L2 512KB·L3 16MB)을 넘어설 때마다 원소 1개당 읽기 시간이 경계 직전보다 1.2배 이상 늘어나지만, 순서대로(순차) 읽으면 같은 경계에서 증가가 1.2배 미만에 그친다.</p>
+<p><b>반증 조건:</b> 무작위 접근에서 어떤 경계의 비율이 1.2 미만이거나 측정 범위가 겹치면 그 경계에 대해 가설은 지지되지 않는다. 순차 접근에서 경계 비율이 1.2 이상이고 범위가 겹치지 않으면 순차 부분은 지지되지 않는다.</p>
+
+<h2>2. 연구 방법</h2>
+
+<h3>2.1 실험 환경</h3>
+<table>
+  <tr><th>항목</th><th>값</th></tr>
+  <tr><td>CPU</td><td>Intel Core i7-11700 @ 2.50GHz (8코어 16스레드)</td></tr>
+  <tr><td>캐시 (Windows API로 직접 확인)</td><td>L1 데이터 48KB/코어, L2 512KB/코어, L3 16MB 공유, 캐시 라인 64B</td></tr>
+  <tr><td>메인 메모리</td><td>DRAM 16GB (OS 표시 15.8GB)</td></tr>
+  <tr><td>소프트웨어</td><td>Windows 11 Pro, Python 3.14.10, numpy 2.5.4</td></tr>
+</table>
+<p>L1 데이터 캐시 크기는 자료에 따라 32KB와 48KB로 다르게 적혀 있어, Windows API(<code>GetLogicalProcessorInformation</code>)로 이 PC의 값을 직접 읽어 48KB임을 확인하였다. 이 값은 AnandTech의 리뷰 [10]와도 일치한다.</p>
+
+<h3>2.2 실험 설계</h3>
+<table>
+  <tr><th>구분</th><th>내용</th></tr>
+  <tr><td>독립변수 1</td><td>데이터 크기: 4KB × √2<sup>k</sup> (k = 0~32), 4KB~256MB, 33단계</td></tr>
+  <tr><td>독립변수 2</td><td>접근 패턴: 무작위 / 순차</td></tr>
+  <tr><td>종속변수</td><td>원소당 읽기 시간 (ns)</td></tr>
+  <tr><td>통제변수</td><td>같은 PC·코드, 자료형 int64, 측정당 읽기 400만 회, 난수 시드 고정, 논리 CPU 2번에 고정, 다른 응용 프로그램 종료</td></tr>
+  <tr><td>반복·표본 수</td><td>조건 66개 × 10회 = 660회. 회차마다 조건 순서를 무작위로 섞음</td></tr>
+</table>
+
+<h3>2.3 측정 절차</h3>
+<ol>
+  <li>크기에 맞는 int64 배열 <code>a</code>를 만든다.</li>
+  <li>읽을 위치 목록 <code>idx</code>(400만 개)를 만든다. 무작위는 시드를 고정한 난수, 순차는 0, 1, 2, …를 배열 끝까지 반복한다.</li>
+  <li><code>a[idx].sum()</code>을 한 번 실행해 워밍업한 뒤, 같은 연산 한 번의 시간을 <code>time.perf_counter()</code>로 잰다.</li>
+  <li>원소당 읽기 시간 = 측정 시간 ÷ 4,000,000으로 계산하고, 측정값마다 CSV 파일에 바로 기록한다.</li>
+</ol>
+
+<h3>2.4 판정 기준 (측정 전에 확정)</h3>
+<p>각 캐시 경계 C에 대해 C/2와 2C에 가장 가까운 크기를 골라, (2C의 중앙값 ÷ C/2의 중앙값) ≥ 1.2이고 두 크기의 10회 측정 범위(최솟값~최댓값)가 겹치지 않으면 "뚜렷한 증가"로 판정한다. 1.2배 기준은 본 측정 전에 작성자가 확정하였고 측정 후 변경하지 않았다. 이 기준은 통계적 유의성 검정이 아닌 실무 기준이다.</p>
+
+<h3>2.5 측정 전에 알려진 교란 요인과 예비 실행</h3>
+<p>numpy의 <code>a[idx].sum()</code>은 위치 목록 자체(32MB)를 읽고 임시 배열에 쓰는 비용을 모든 조건에서 같은 양만큼 포함한다. 이 고정 비용은 경계 앞뒤의 비율을 실제보다 작게 만들 수 있어, 본 측정 전에 설계 문서에 미리 기록하였다. 가설을 세우기 전에 측정 가능성만 확인하는 짧은 시험(무작위, 5개 크기)을 하였고, 본 측정 전에 예비 실행(9개 크기 × 2패턴 × 2회)으로 기록 항목을 점검하였다. 두 결과 모두 판정에 쓰지 않았으며, 이를 보고 가설이나 방법을 바꾸지 않았다.</p>
+
+<h2>3. 결과</h2>
+
+<h3>3.1 데이터 크기와 접근 패턴에 따른 읽기 시간</h3>
+<figure>{{FIGURE}}</figure>
+<p class="caption">그림 1. 데이터 크기에 따른 원소당 읽기 시간. 선은 조건별 중앙값(10회), 점은 개별 측정값, 점선은 L1·L2·L3 캐시 용량이다.</p>
+
+<table>
+  <tr><th>데이터 크기</th><th class="num">무작위 (ns)</th><th class="num">순차 (ns)</th><th>위치</th></tr>
+  <tr><td>4KB</td><td class="num">2.42</td><td class="num">2.58</td><td>L1 안</td></tr>
+  <tr><td>22.6KB</td><td class="num">2.49</td><td class="num">2.54</td><td>L1 경계의 C/2</td></tr>
+  <tr><td>90.5KB</td><td class="num">2.52</td><td class="num">2.50</td><td>L1 경계의 2C</td></tr>
+  <tr><td>256KB</td><td class="num">2.65</td><td class="num">2.48</td><td>L2 경계의 C/2</td></tr>
+  <tr><td>1MB</td><td class="num">3.30</td><td class="num">2.48</td><td>L2 경계의 2C</td></tr>
+  <tr><td>8MB</td><td class="num">3.83</td><td class="num">2.75</td><td>L3 경계의 C/2</td></tr>
+  <tr><td>32MB</td><td class="num">8.01</td><td class="num">2.70</td><td>L3 경계의 2C (DRAM)</td></tr>
+  <tr><td>256MB</td><td class="num">11.97</td><td class="num">2.82</td><td>DRAM</td></tr>
+</table>
+<p class="caption">표 1. 주요 크기의 중앙값. 전체 33단계 값은 재현 패키지의 <code>results/summary.csv</code>에 있다.</p>
+
+<h3>3.2 경계별 판정</h3>
+<table>
+  <tr><th>패턴</th><th>경계</th><th class="num">C/2 중앙값<br>(범위)</th><th class="num">2C 중앙값<br>(범위)</th><th class="num">비율</th><th>범위 겹침</th><th>가설 예측</th><th>판정</th></tr>
+  <tr><td>무작위</td><td>L1 48KB</td><td class="num">2.494<br>(2.223~2.631)</td><td class="num">2.518<br>(2.318~2.704)</td><td class="num">1.009</td><td>겹침</td><td>증가</td><td><b>불일치</b></td></tr>
+  <tr><td>무작위</td><td>L2 512KB</td><td class="num">2.653<br>(2.403~2.834)</td><td class="num">3.301<br>(3.089~6.226)</td><td class="num">1.244</td><td>안 겹침</td><td>증가</td><td>일치</td></tr>
+  <tr><td>무작위</td><td>L3 16MB</td><td class="num">3.834<br>(3.556~4.298)</td><td class="num">8.006<br>(7.804~8.231)</td><td class="num">2.088</td><td>안 겹침</td><td>증가</td><td>일치</td></tr>
+  <tr><td>순차</td><td>L1 48KB</td><td class="num">2.536</td><td class="num">2.500</td><td class="num">0.986</td><td>겹침</td><td>증가 없음</td><td>일치</td></tr>
+  <tr><td>순차</td><td>L2 512KB</td><td class="num">2.479</td><td class="num">2.481</td><td class="num">1.001</td><td>겹침</td><td>증가 없음</td><td>일치</td></tr>
+  <tr><td>순차</td><td>L3 16MB</td><td class="num">2.751</td><td class="num">2.701</td><td class="num">0.982</td><td>겹침</td><td>증가 없음</td><td>일치</td></tr>
+</table>
+<p class="caption">표 2. 경계별 판정 (단위 ns). 근거 원자료는 <code>results/judgment.csv</code>에 있다.</p>
+
+<h3>3.3 가설과 일치하는 결과와 일치하지 않는 결과</h3>
+<p><b>일치하는 결과.</b> 무작위 접근에서 L2 경계는 1.24배, L3 경계는 2.09배 증가했다. 두 경계 모두 아래 크기의 최댓값보다 위 크기의 최솟값이 컸다(L2: 2.834 &lt; 3.089 ns, L3: 4.298 &lt; 7.804 ns). 데이터가 SRAM을 완전히 벗어나 DRAM으로 넘어가는 L3 경계의 증가가 가장 컸다. 순차 접근에서는 4KB(2.58ns)부터 256MB(2.82ns)까지 거의 평평했고, 세 경계의 비율이 0.98~1.00이었다.</p>
+<p><b>일치하지 않는 결과.</b> 무작위 접근의 L1 경계는 비율 1.009로 기준에 못 미쳤고, 4KB부터 181KB까지 무작위 읽기 시간은 2.42~2.57ns로 거의 같았다. 가설의 이 부분은 지지되지 않는다.</p>
+<p><b>예상하지 못한 관찰.</b> (1) 증가가 경계보다 먼저 시작되었다. L3 경계는 16MB이지만 8MB(직전 대비 1.10배)와 11.3MB(1.29배)에서 이미 증가했다. (2) 데이터가 모두 DRAM에 있어야 하는 32MB 이후에도 8.0ns에서 12.0ns(256MB)로 계속 늘었다. (3) 측정된 최대 차이는 약 5배(2.4→12.0ns)로, 교과서 수준의 SRAM/DRAM 지연 차이보다 작았다. (4) 660개 중 27개(4.1%)가 조건 중앙값의 1.5배를 넘었다. 이 값들은 특정 크기나 회차에 몰리지 않고 측정 전체에 흩어져 있었다. 튀는 값은 제거하지 않고 범위 판정에 포함하였다.</p>
+
+<h2>4. 논의</h2>
+
+<h3>4.1 불일치 원인 검토</h3>
+<table>
+  <tr><th>원인 후보</th><th>데이터와의 대조</th></tr>
+  <tr><td>① 측정 방법의 고정 비용(바닥값)</td><td>순차 접근은 크기와 관계없이 약 2.5ns였고, 이는 무작위 접근의 L1 구간 값(2.42~2.57ns)과 같다. 데이터가 어디에 있든 같은 시간이 나오므로, 이 시간은 데이터를 가져오는 비용이 아니라 측정 방법 자체의 비용으로 볼 수 있다. 이 비용이 L1과 L2의 작은 차이를 가린 것으로 판단하였다.</td></tr>
+  <tr><td>② CPU의 동시 읽기(메모리 수준 병렬성)</td><td>읽을 위치가 미리 정해져 있어 CPU가 여러 읽기를 겹쳐 처리할 수 있다. 따라서 측정값은 1회 지연이 아니라 평균 처리 시간이다. 측정된 SRAM/DRAM 차이가 교과서 값보다 작다는 점과 부합하지만, 이번 데이터로 직접 확인하지는 못했다.</td></tr>
+  <tr><td>③ 주소 변환 버퍼(TLB) 효과</td><td>32MB 이후 DRAM 구간에서 계속된 증가는 캐시 계단으로 설명되지 않는다. 캐시와 함께 TLB의 영향을 측정한 선행 연구 [7]와 부합하지만, 이 PC의 TLB 용량은 확인하지 않았다.</td></tr>
+  <tr><td>④ 캐시 공유</td><td>위치 목록·임시 배열·OS도 같은 캐시를 써서 실제로 쓸 수 있는 용량이 명목 용량보다 작다. 증가가 경계보다 먼저 시작된 관찰과 부합한다.</td></tr>
+  <tr><td>⑤ OS 개입</td><td>튀는 값이 측정 전체에 고르게 흩어져 있고 측정 1회당 약 10~12ms씩 더 걸렸다. 판정에 쓴 중앙값에는 영향이 작다.</td></tr>
+</table>
+<p>작성자는 다섯 후보 가운데 ①을 가장 유력한 원인으로 판단하였다. 순차 읽기는 미리 가져오기 덕분에 데이터 대기 시간이 거의 없으므로, 측정에 남은 약 2.5ns는 측정 방법 자체의 시간이며, 이것이 L1과 L2의 작은 차이를 가린 것이다. 이 해석은 같은 데이터로 세운 설명이므로 가설은 수정하지 않았다. 대신 다음의 탐색적 가설로 남긴다. (가) 각 읽기가 앞 읽기의 결과에 의존하는 "포인터 따라가기" 방식 [6][7]으로 측정하면 L1 경계에서도 1.2배 이상의 증가가 나타날 것이다. (나) 32MB 이후의 지속적 증가는 TLB 용량 초과 때문이며, 큰 페이지를 쓰면 줄어들 것이다. 두 가설은 새 데이터로 따로 검증해야 한다.</p>
+
+<h3>4.2 반도체 기술과의 연결</h3>
+<p>이번 측정에서 가장 큰 증가는 데이터가 칩 안의 SRAM(L3)을 벗어나 칩 밖의 DRAM으로 넘어가는 지점에서 나타났다. 이는 메모리 벽 [8]이 실제 칩에서도 관찰된다는 것을 보여 준다. L3 용량을 키우는 3D 적층 캐시 [9]는 이 경계를 오른쪽(더 큰 데이터 크기)으로 미는 기술이고, HBM [5]은 경계 너머 DRAM 구간의 성능을 높이는 기술로 이해할 수 있다. 다만 이번 연구에서는 이 기술들을 직접 측정하지 않았으므로, 이 연결은 해석에 그친다.</p>
+
+<h3>4.3 연구의 한계</h3>
+<ol>
+  <li><b>표본:</b> PC 1대, CPU 1종, 하루 1회 측정이다. 다른 CPU나 다른 날의 결과로 일반화할 수 없다.</li>
+  <li><b>측정 방법:</b> 측정값은 약 2.5ns의 고정 비용을 포함하고, CPU가 여러 읽기를 겹쳐 처리한 평균 처리 시간이다. 1회 읽기 지연이 아니므로 L1/L2처럼 작은 차이를 구분하지 못한다.</li>
+  <li><b>통제하지 못한 변수:</b> Windows 기본 서비스, 백신, 측정을 실행한 AI 도구가 실행 중이었다. CPU 클럭·온도·TLB 상태는 기록하지 않았다.</li>
+  <li><b>판정 기준:</b> 1.2배와 범위 비중첩은 측정 전에 정한 실무 기준이며 통계적 유의성 검정이 아니다. 10회 반복만으로 통계적 신뢰성이 보장되지 않는다.</li>
+  <li><b>사전 노출:</b> 가설을 세우기 전에 가능성 시험으로 무작위 패턴의 일부 결과를 보았다. 이를 보고 가설이나 방법을 바꾸지는 않았다.</li>
+  <li><b>소자 수준과의 거리:</b> 완성된 칩을 소프트웨어로 바깥에서 측정했으며, SRAM/DRAM 셀 자체의 전기적 특성을 측정하지 않았다.</li>
+  <li><b>문헌 검토:</b> 영어 문헌 위주로 검색하였고 한국어 실험 연구는 찾지 못했다. 교과서 [3][4]는 본문 원문 대신 서지정보와 강의자료로 내용을 확인하였다.</li>
+</ol>
+
+<h3>4.4 결론</h3>
+<p>Intel Core i7-11700 PC 한 대에서 데이터 크기와 접근 패턴을 바꿔 가며 660회 측정한 결과, 무작위 접근에서 L2(512KB) 경계는 1.24배, L3(16MB) 경계는 2.09배의 뚜렷한 증가를 보였다. 순차 접근에서는 세 경계 모두 증가가 없었다. 반면 L1(48KB) 경계에서는 무작위 접근에서도 증가가 나타나지 않았다. 따라서 "무작위 접근에서는 SRAM 캐시 경계마다 읽기 시간이 뚜렷하게 늘고, 순차 접근에서는 늘지 않는다"는 가설은 L2·L3 경계와 순차 조건에서 지지되었고, L1 경계에서는 지지되지 않았다.</p>
+<p>이 결과는 데이터가 칩 안의 SRAM을 벗어나 칩 밖의 DRAM으로 넘어갈 때 읽기 시간이 가장 크게 늘어난다는 것을 고수준 언어 측정으로도 확인할 수 있음을 보여 준다. 또 순차 접근처럼 다음 위치를 예측할 수 있으면 이 PC에서는 데이터 크기와 관계없이 그 증가가 나타나지 않았다. 다만 이번 방법으로는 L1과 L2의 차이를 구분할 수 없었고, 측정값은 1회 읽기 지연이 아니라 평균 처리 시간이므로 소자 자체의 속도 차이로 해석하지 않는다.</p>
+
+<h2 class="page-break">참고문헌</h2>
+<div class="refs">
+<p>[1] Chen, T.-F., &amp; Baer, J.-L. (1995). Effective hardware-based data prefetching for high-performance processors. <i>IEEE Transactions on Computers, 44</i>(5), 609–623. https://doi.org/10.1109/12.381947</p>
+<p>[2] Drepper, U. (2007). <i>What every programmer should know about memory</i> (Version 1.0). Red Hat, Inc. https://lwn.net/Articles/250967/</p>
+<p>[3] Hennessy, J. L., &amp; Patterson, D. A. (2017). <i>Computer architecture: A quantitative approach</i> (6th ed.). Morgan Kaufmann. ISBN 978-0-12-811905-1</p>
+<p>[4] Jacob, B., Ng, S. W., &amp; Wang, D. T. (2008). <i>Memory systems: Cache, DRAM, disk</i>. Morgan Kaufmann. ISBN 978-0-12-379751-3</p>
+<p>[5] Lee, D. U., et al. (2014). A 1.2V 8Gb 8-channel 128GB/s high-bandwidth memory (HBM) stacked DRAM with effective microbump I/O test methods using 29nm process and TSV. In <i>2014 IEEE International Solid-State Circuits Conference (ISSCC)</i> (pp. 432–433). https://doi.org/10.1109/ISSCC.2014.6757501</p>
+<p>[6] McVoy, L., &amp; Staelin, C. (1996). lmbench: Portable tools for performance analysis. In <i>Proceedings of the USENIX 1996 Annual Technical Conference</i>. USENIX Association. https://www.usenix.org/conference/usenix-1996-annual-technical-conference/lmbench-portable-tools-performance-analysis</p>
+<p>[7] Saavedra, R. H., &amp; Smith, A. J. (1995). Measuring cache and TLB performance and their effect on benchmark runtimes. <i>IEEE Transactions on Computers, 44</i>(10), 1223–1235. https://doi.org/10.1109/12.467697</p>
+<p>[8] Wulf, W. A., &amp; McKee, S. A. (1995). Hitting the memory wall: Implications of the obvious. <i>ACM SIGARCH Computer Architecture News, 23</i>(1), 20–24. https://doi.org/10.1145/216585.216588</p>
+<p>[9] Wuu, J., et al. (2022). 3D V-Cache: The implementation of a hybrid-bonded 64MB stacked cache for a 7nm x86-64 CPU. In <i>2022 IEEE International Solid-State Circuits Conference (ISSCC)</i>, Paper 26.4. https://www.slideshare.net/AMD/3d-vcache</p>
+<p>[10] Cutress, I. (2021, March 5). <i>Intel Core i7-11700K review: Blasting off with Rocket Lake</i>. AnandTech. Archived at https://web.archive.org/web/20211219163610/https://www.anandtech.com/show/16535/intel-core-i7-11700k-review-blasting-off-with-rocket-lake</p>
+</div>
+<p style="font-size:9pt">출처 검증 방법: AI가 제시한 문헌 후보를 공식 색인(IEEE, USENIX, 출판사, 대학 도서관)에서 제목·저자·연도·출처·DOI/ISBN을 하나씩 대조하였다. 서로 충돌하는 자료(WikiChip의 L1 크기 표기)는 제외하였다. 제출 전에 모든 URL을 로그인 없이 열어 보았고, 열리지 않는 주소는 DOI 또는 인터넷 아카이브 주소로 바꾸었다(2026-12-02). 검증 수준과 제외 목록은 재현 패키지의 <code>docs/02_선행연구검증.md</code>에 있다.</p>
+
+<h2>부록 A. 재현 방법</h2>
+<p><b>필요 환경:</b> Windows, Python 3.14 이상, numpy, pandas. 공개 데이터는 쓰지 않았으며 모든 원자료는 아래 스크립트로 직접 생성하였다.</p>
+<pre>python scripts/cpu_cache_info.py                      # 1) 캐시 구성 확인
+python scripts/measure.py --mode pilot                # 2) 예비 실행 (수 초)
+python scripts/measure.py --mode main                 # 3) 본 측정 (약 35초, 다른 프로그램 종료 후)
+python scripts/analyze.py data/raw/main_20261202_092646.csv   # 4) 요약표·판정표·그래프</pre>
+<p><b>짧은 확인 방법:</b> 4번 명령만 실행하면 제출한 원자료로 표 2의 판정 결과(<code>results/judgment.csv</code>)와 그림 1이 다시 만들어진다. 1~3번을 다른 PC에서 실행하면 새 원자료가 만들어지며, 값은 CPU에 따라 달라진다.</p>
+<p><b>원자료:</b> <code>data/raw/main_20261202_092646.csv</code> (660행, 측정 1회당 1행)와 실행 환경 기록 <code>.json</code>. 열 정의는 <code>docs/03_실험설계.md</code> 3절에 있다.</p>
+
+<h2>부록 B. 연구 주제 선정 과정</h2>
+<p>관심 분야는 반도체 시스템(메모리 반도체 계층)이다. 이 PC에서 직접 데이터를 얻을 수 있는지, 측정할 수 있는지, 반증할 수 있는지를 기준으로 후보 10개를 검토하였다. 주요 제외 후보와 사유는 다음과 같다.</p>
+<table>
+  <tr><th>제외 후보</th><th>사유</th></tr>
+  <tr><td>CPU 연속 사용 시간과 온도에 따른 성능 저하</td><td>온도를 기록하려면 별도 프로그램과 관리자 권한이 필요해 측정할 수 없음</td></tr>
+  <tr><td>하이퍼스레딩 on/off에 따른 성능</td><td>BIOS 설정 변경이 필요해 실습 PC에서 조건을 바꿀 수 없음</td></tr>
+  <tr><td>스레드 수에 따른 메모리 대역폭 포화</td><td>Python의 스레드 제약(GIL) 때문에 결과가 하드웨어가 아닌 언어 특성에서 나올 위험이 있음</td></tr>
+  <tr><td>SPICE 회로 시뮬레이션 (CMOS 인버터 지연)</td><td>시뮬레이터가 설치되어 있지 않고, 같은 조건에서는 결과가 매번 같아 반복 측정의 의미가 약하며, 학습·설정에 시간이 더 필요함</td></tr>
+</table>
+<p>"순차 접근이 무작위보다 빠르다"는 후보는 단독으로는 결과가 뻔하다고 보고 보류하였다가, 데이터 크기 가설의 비교 조건으로 합쳤다. 전체 후보 10개와 판정은 <code>docs/01_가설수립.md</code>에 있다.</p>
+
+<h2>부록 C. AI 활용과 작성자 판단의 구분</h2>
+<table>
+  <tr><th style="width:50%">AI(Claude)에게 맡긴 일</th><th>작성자가 직접 판단한 일</th></tr>
+  <tr>
+    <td>연구 주제·후보 가설 제안, 선행 문헌 후보 제시와 웹 검색을 통한 서지 검증, 측정·분석 스크립트 작성과 실행, 판정 계산, 그래프 생성, 불일치 원인 후보 정리, 논문 초안 작성</td>
+    <td>관심 분야를 전공(반도체)으로 정함, 회로 시뮬레이션 대신 캐시 측정 실험 선택, 주제가 반도체로서 얕다는 문제 제기로 SRAM/DRAM 관점으로 재구성, 판정 기준 1.2배를 측정 전에 확정, "부분 지지" 판정 동의, 불일치 원인으로 측정 바닥값을 가장 유력하다고 판단</td>
+  </tr>
+</table>
+<p>{{AI_JUDGMENT}}</p>
+
+</body>
+</html>
