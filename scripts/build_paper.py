@@ -3,7 +3,6 @@
 채워 넣는 값:
   {{FIGURE}}       results/latency.svg (analyze.py 결과)
   {{AUTHOR}}       paper/author.txt
-  {{AI_JUDGMENT}}  paper/ai_judgment.txt (AI와 나의 판단 3줄)
 값이 비어 있거나 자리표시자가 남으면 빌드를 멈춘다.
 
 사용법: python scripts/build_paper.py [--preview 출력폴더]
@@ -31,13 +30,8 @@ def main() -> None:
         preview = Path(sys.argv[sys.argv.index("--preview") + 1])
     src = (ROOT / "paper" / "paper_src.html").read_text(encoding="utf-8")
     svg = (ROOT / "results" / "latency.svg").read_text(encoding="utf-8")
-    if preview:
-        author, judg = "(미리보기)", "(미리보기)"
-    else:
-        author = html.escape(read_required(ROOT / "paper" / "author.txt"))
-        lines = [l.strip() for l in read_required(ROOT / "paper" / "ai_judgment.txt").splitlines() if l.strip()]
-        judg = "<b>AI와 나의 판단 3줄</b><br>" + "<br>".join(html.escape(l) for l in lines)
-    out = src.replace("{{FIGURE}}", svg).replace("{{AUTHOR}}", author).replace("{{AI_JUDGMENT}}", judg)
+    author = "(미리보기)" if preview else html.escape(read_required(ROOT / "paper" / "author.txt"))
+    out = src.replace("{{FIGURE}}", svg).replace("{{AUTHOR}}", author)
     left = re.findall(r"\{\{[A-Z_]+\}\}", out)
     if left:
         sys.exit(f"[중단] 남은 자리표시자: {left}")

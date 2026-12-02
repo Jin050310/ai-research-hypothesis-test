@@ -8,7 +8,7 @@
 |---|---|
 | `paper/paper.pdf` | 완성 논문 (제출본) |
 | `paper/paper.html` | 논문 HTML (PDF 변환 원본) |
-| `paper/paper_src.html`, `paper/author.txt`, `paper/ai_judgment.txt` | 논문 원본 템플릿과 채워 넣는 값 |
+| `paper/paper_src.html`, `paper/author.txt` | 논문 원본 템플릿과 표지 작성자 |
 | `data/raw/main_20261202_092646.csv` | **원자료** (본 측정 660행, 측정 1회 = 1행, 읽기 전용) |
 | `data/raw/main_20261202_092646.json` | 본 측정 실행 환경 기록 (버전, 시각, 설정값) |
 | `data/pilot/` | 예비 실행 데이터 (판정에 쓰지 않음) |
@@ -17,7 +17,7 @@
 | `scripts/analyze.py` | 분석: 요약표, 경계별 판정표, 그래프 |
 | `scripts/build_paper.py` | 논문 HTML/PDF 생성 |
 | `results/` | 분석 결과 (`summary.csv`, `judgment.csv`, `latency.svg`) |
-| `docs/01~05_*.md` | 단계별 기록: 가설 수립, 선행연구 검증, 실험 설계, 결과 해석, AI와 나의 판단 |
+| `docs/01~04_*.md` | 단계별 기록: 가설 수립, 선행연구 검증, 실험 설계, 결과 해석 |
 
 ## 필요 환경
 

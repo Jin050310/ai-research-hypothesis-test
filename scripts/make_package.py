@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = ["README.md", "paper", "data", "scripts", "results", "docs"]
 REQUIRED = [
-    "README.md", "paper/paper.pdf", "paper/paper.html", "paper/author.txt", "paper/ai_judgment.txt",
+    "README.md", "paper/paper.pdf", "paper/paper.html", "paper/author.txt",
     "data/raw/main_20261202_092646.csv", "data/raw/main_20261202_092646.json",
     "scripts/measure.py", "scripts/analyze.py", "scripts/cpu_cache_info.py",
     "results/judgment.csv", "results/summary.csv", "results/latency.svg",
